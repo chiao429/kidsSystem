@@ -127,3 +127,44 @@ export function workbookToTemplate(wb: XLSX.WorkBook): TemplateData | string {
   if (Object.keys(event).length === 0 && groups.length === 0) return '檔案裡沒有活動或課程資料（請用「匯出範本」或課程匯入範本的格式）';
   return { format: 'kids-event-template', version: 1, exportedAt: '', event, rules, groups, schedules, surveys };
 }
+
+/** 空白範本「活動」工作表每個欄位的填寫說明 */
+const EVENT_FIELD_HINTS: Record<(typeof EVENT_FIELDS)[number], string> = {
+  名稱: '必填，例如 2027 寒假營',
+  開始日期: '格式 2027-01-20',
+  結束日期: '格式 2027-01-22；一天的活動與開始日期相同',
+  報名開放: '格式 2027-01-01T09:00（空白表示立即開放）',
+  報名截止: '格式 2027-01-15T23:59',
+  活動時間: '顯示在報名頁，例如 1/20(三)上午9:30-11:30',
+  地點: '顯示在報名頁',
+  報到時間: '顯示在報名頁，例如 1/20(三)上午09:15~09:25',
+  繳費時間: '顯示在報名頁',
+  活動說明: '顯示在報名頁',
+  適用對象: '顯示在報名頁，例如 小班～六年級',
+  報名提醒: '顯示在報名頁',
+  備註: '只給同工看',
+  簽名檔: '簽名檔名稱；空白使用預設簽名檔',
+  分組說明: '課程分組說明，顯示在報名頁',
+};
+
+/** 空白活動範本（給「新增活動」下載後填寫再匯入）：各工作表只有標題列，另附填寫說明 */
+export function blankTemplateWorkbook(): XLSX.WorkBook {
+  const wb = templateToWorkbook({ format: 'kids-event-template', version: 1, exportedAt: '', event: {}, rules: {}, groups: [], schedules: [], surveys: [] });
+  wb.Sheets['活動'] = sheetOf(
+    [['欄位', '值', '填寫說明'], ...EVENT_FIELDS.map((f) => [f, '', EVENT_FIELD_HINTS[f]]), ['報名規則', '', '空白即可，匯入後在表單設定']],
+    [12, 40, 50],
+  );
+  wb.Sheets['說明'] = sheetOf(
+    [
+      ['工作表', '說明'],
+      ['活動', '在「值」欄填寫活動設定；「填寫說明」欄只是提示，匯入時不會讀取。匯入後表單會帶入，日期與報名時間請再確認'],
+      ['課程', '一列一門課；課程名稱必填。年級填 小班／中班／大班／一年級…；報名開始／截止格式 2027-01-01T09:00；允許現場報名填 Y 或 N；狀態填 啟用 或 停用'],
+      ['小隊', '一列一個小隊；名稱必填（不含隊員，隊員之後在系統分隊）'],
+      ['時間表', '日期必填（2027-01-20），開始／結束填 09:30；「分組名稱」填課程或小隊名稱，空白表示全部'],
+      ['問卷', '問卷題目請在建立活動後於「問卷」頁設定，這裡留空即可'],
+      ['匯入', '填好後回到「新增活動」，在「從活動範本建立」選擇這個檔案'],
+    ],
+    [10, 90],
+  );
+  return wb;
+}
