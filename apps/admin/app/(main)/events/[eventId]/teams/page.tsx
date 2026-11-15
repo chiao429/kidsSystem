@@ -19,13 +19,7 @@ export default async function TeamsPage({ params }: { params: { eventId: string 
   const notice = (
     <>
       {!hasGroupType(event.rules, GroupType.Team) && <Alert tone="amber">此活動尚未啟用「小隊」，到「設定」→「進階設定」的「使用的分組」勾選後，報名、報到與點名才會使用。</Alert>}
-      <Alert tone="blue">
-        新增小隊與自動分隊請到{' '}
-        <a href={`/data-tools/e/${params.eventId}`} className="underline">
-          分組分隊
-        </a>{' '}
-        系統；這裡可以修改小隊設定、指派小隊長與調整隊員。
-      </Alert>
+      <Alert tone="blue">這裡可以修改小隊設定、指派小隊長與調整隊員。</Alert>
     </>
   );
   if (teams.length === 0) {
@@ -33,7 +27,7 @@ export default async function TeamsPage({ params }: { params: { eventId: string 
       <>
         {notice}
         <Card>
-          <Empty>尚未建立小隊（由分組分隊系統分隊後即可在此調整）</Empty>
+          <Empty>尚未建立小隊（可在新增活動時用活動範本的「小隊」工作表匯入）</Empty>
         </Card>
       </>
     );

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { forwardRef } from 'react';
-import { MobileMenu, NavGroup } from './nav-group';
+import { MobileMenu } from './nav-group';
 import type {
   ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes,
 } from 'react';
@@ -127,6 +127,13 @@ export interface NavItem {
   children?: NavItem[];
 }
 
+/** 左側選單的分組（資料來自 @kids/schema 的 siteMenuFor；這裡只定義形狀，ui 不依賴 schema） */
+export interface MenuSection {
+  label: string;
+  collapsible?: boolean;
+  items: { href: string; label: string; icon: string }[];
+}
+
 /** 本系統的 basePath（統一入口下各系統的路徑前綴；由各 app 的 next.config.js 設定） */
 export const basePath = () => process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 
@@ -146,22 +153,15 @@ export const MENU_PIN_SCRIPT = `try{if(localStorage.getItem('${MENU_PIN_KEY}')!=
 export function Shell({
   title,
   brand,
-  nav = [],
-  footerNav = [],
-  systems = [],
+  menu = [],
   user,
   logoutAction,
   children,
 }: {
   title: string;
   brand: string;
-  nav?: NavItem[];
-  /** 顯示在左側選單底部的入口 */
-  footerNav?: NavItem[];
-  /** 這個帳號可以使用的其他系統（站內絕對路徑，不加 basePath） */
-  systems?: NavItem[];
-  /** @deprecated 同工入口已移除，改由 systems 列出各系統；保留參數相容舊呼叫 */
-  staffHome?: string | null;
+  /** 左側選單（所有系統共用，用 siteMenuFor(session.permissions) 產生） */
+  menu?: MenuSection[];
   user?: string;
   logoutAction?: () => Promise<void>;
   children: ReactNode;
@@ -175,10 +175,10 @@ export function Shell({
         <header className="sticky top-0 z-30 bg-[#17294d] text-white shadow-sm">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
             {/* 漢堡選單：點開由左側滑出；寬螢幕可固定在左側一直顯示 */}
-            <MobileMenu nav={[...nav, ...footerNav]} systems={systems} user={user} logoutAction={logoutAction} title={title} />
+            <MobileMenu menu={menu} user={user} logoutAction={logoutAction} title={title} />
             <a href={withBase('/')} className="text-lg font-extrabold tracking-tight">{title}</a>
             {user && (
-              // 改密碼、登出在左側選單（桌機）與漢堡選單（手機），右上角只顯示問候
+              // 改密碼、登出在左側選單，右上角只顯示問候
               <span className="ml-auto hidden text-sm text-white/80 sm:block">Hi, {user}</span>
             )}
           </div>
