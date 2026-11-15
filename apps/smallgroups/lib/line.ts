@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getSetting } from '@kids/sheets-core';
 
-/** 推播目標的 LINE 群組 ID：機器人加入群組時由 webhook 記下，或在「LINE 統計」頁手動填；本機可用環境變數 LINE_GROUP_ID */
+/** 推播目標的 LINE 群組 ID：機器人加入群組時由 webhook 記下，本機可用環境變數 LINE_GROUP_ID */
 export const LINE_GROUP_KEY = 'lineGroupId';
 export const lineGroupId = () => getSetting(LINE_GROUP_KEY, 'LINE_GROUP_ID');
 
@@ -20,7 +20,11 @@ export function verifyLineSignature(body: string, signature: string | null): boo
 /** 推播文字訊息到群組（Messaging API push） */
 export async function pushLineText(to: string, text: string): Promise<{ ok: boolean; error?: string }> {
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
-  if (!token) return { ok: false, error: '尚未設定 LINE_CHANNEL_ACCESS_TOKEN' };
+  // 畫面上不顯示環境變數名稱；缺少設定時記在伺服器 log
+  if (!token) {
+    console.error('[line] 缺少環境變數 LINE_CHANNEL_ACCESS_TOKEN');
+    return { ok: false, error: 'LINE 推播尚未啟用，請聯絡系統管理員' };
+  }
   if (!to) return { ok: false, error: '尚未綁定 LINE 群組' };
   const res = await fetch('https://api.line.me/v2/bot/message/push', {
     method: 'POST',

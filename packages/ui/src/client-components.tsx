@@ -132,7 +132,8 @@ export function ActionForm({
     <form action={formAction} className={className} id={id}>
       {children}
       {(state.error || state.message) && (
-        <div className="col-span-full">
+        // 訊息自己佔一整行（grid 用 col-span-full、flex 用 basis-full），不會擠在按鈕旁邊
+        <div className="col-span-full basis-full">
           <Alert tone={state.error ? 'red' : 'green'}>{state.error ?? state.message}</Alert>
         </div>
       )}

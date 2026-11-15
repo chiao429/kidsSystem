@@ -10,8 +10,7 @@ import type { ImportRow } from './member-sheet';
 type KidInfo = { 成員ID: string; 姓名: string; 電話: string; 基地: string };
 import { accounts, ensureSmallGroupTables, members, smallGroupAttendance, smallGroupMeetings, smallGroupMembers, smallGroups } from './tables';
 import { buildReport } from './report';
-import { LINE_GROUP_KEY, lineGroupId, pushLineText } from './line';
-import { setSetting } from '@kids/sheets-core';
+import { lineGroupId, pushLineText } from './line';
 
 const clean = (v: unknown, max = 500) => String(v ?? '').trim().slice(0, max);
 const STATUSES: string[] = ['', ...Object.values(AttendanceStatus)];
@@ -315,20 +314,6 @@ export async function pushReportNow(date: string): Promise<{ error?: string; mes
   const report = await buildReport(date);
   const res = await pushLineText(await lineGroupId(), report.text);
   return res.ok ? { message: '已推送到 LINE 群組' } : { error: res.error };
-}
-
-/** 手動設定推播的 LINE 群組 ID（webhook 沒收到時使用） */
-export async function setLineGroup(_: FormResult, formData: FormData): Promise<FormResult> {
-  const session = requireSession({ permission: 'smallgroup-settings' });
-  const id = clean(formData.get('groupId'), 100);
-  if (id && !/^C[0-9a-f]{32}$/.test(id)) return { error: 'LINE 群組 ID 格式是 C 開頭、後面 32 碼英數字' };
-  try {
-    await setSetting(LINE_GROUP_KEY, id, session.name);
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : String(e) };
-  }
-  revalidatePath('/report');
-  return { message: id ? '已設定 LINE 群組' : '已清除 LINE 群組' };
 }
 
 /**
