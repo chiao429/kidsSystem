@@ -92,17 +92,24 @@ jobs:
         run: |
           # Cloud Run 的網址固定為 https://<服務>-<專案編號>.<區域>.run.app
           url() { echo "https://kids-${ENV_NAME}-$1-${PROJECT_NUMBER}.${REGION}.run.app"; }
-          ENTRY=$(url registration)
+          RUN_ENTRY=$(url registration)
+          # 有綁自訂網域（GitHub Environment 變數 SITE_DOMAIN／PARENT_DOMAIN）就用自訂網域當對外網址
+          SITE_DOMAIN="${{ vars.SITE_DOMAIN }}"
+          PARENT_DOMAIN="${{ vars.PARENT_DOMAIN }}"
+          ENTRY=${SITE_DOMAIN:+https://$SITE_DOMAIN}; ENTRY=${ENTRY:-$RUN_ENTRY}
+          PARENTS=${PARENT_DOMAIN:+https://$PARENT_DOMAIN}; PARENTS=${PARENTS:-$(url parents)}
+          # Server Action 允許來源：自訂網域與 run.app 網址都要能用（逗號分隔）
+          HOST="${RUN_ENTRY#https://}"; if [ -n "$SITE_DOMAIN" ]; then HOST="$SITE_DOMAIN,$HOST"; fi
           {
             echo "service=kids-${ENV_NAME}-${{ matrix.app }}"
             echo "entry=$ENTRY"
-            echo "host=${ENTRY#https://}"
+            echo "host=$HOST"
             echo "admin=$(url admin)"
             echo "checkin=$(url checkin)"
             echo "rollcall=$(url rollcall)"
             echo "datatools=$(url data-tools)"
             echo "smallgroups=$(url smallgroups)"
-            echo "parents=$(url parents)"
+            echo "parents=$PARENTS"
             echo "image=${REGION}-docker.pkg.dev/${PROJECT_ID}/kids/${{ matrix.app }}:${{ github.sha }}-${ENV_NAME}"
           } >> "$GITHUB_OUTPUT"
 
@@ -150,6 +157,6 @@ jobs:
             --network default \
             --subnet default \
             --vpc-egress all-traffic \
-            --set-env-vars "DATA_BACKEND=${{ vars.DATA_BACKEND || 'mongo' }},MONGODB_DB=${{ vars.MONGODB_DB }},GOOGLE_MASTER_SHEET_ID=${{ vars.GOOGLE_MASTER_SHEET_ID }},GOOGLE_SERVICE_ACCOUNT_EMAIL=${{ vars.GOOGLE_SERVICE_ACCOUNT_EMAIL }},SITE_HOST=${{ steps.urls.outputs.host }}" \
+            --set-env-vars "^@^DATA_BACKEND=${{ vars.DATA_BACKEND || 'mongo' }}@MONGODB_DB=${{ vars.MONGODB_DB }}@GOOGLE_MASTER_SHEET_ID=${{ vars.GOOGLE_MASTER_SHEET_ID }}@GOOGLE_SERVICE_ACCOUNT_EMAIL=${{ vars.GOOGLE_SERVICE_ACCOUNT_EMAIL }}@SITE_HOST=${{ steps.urls.outputs.host }}" \
             --set-secrets "$SECRETS" \
             --quiet
