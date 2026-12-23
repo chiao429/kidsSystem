@@ -5,6 +5,7 @@
   "exports": {
     "./lib/*": "./src/lib/*.ts",
     "./components/*": "./src/components/*.tsx",
+    "./fonts": "./src/fonts/index.ts",
     "./theme-rainbow.css": "./src/theme-rainbow.css"
   },
   "scripts": {

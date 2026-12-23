@@ -1,11 +1,9 @@
-import { Nunito } from 'next/font/google';
 import { BrandFooter } from '@kids/ui';
+import { rounded } from '@kids/registration-core/fonts';
 import { Sparkle } from '@kids/registration-core/components/Rainbow';
 import '@kids/registration-core/theme-rainbow.css';
 
 export const dynamic = 'force-dynamic';
-
-const rounded = Nunito({ subsets: ['latin'], weight: ['600', '700', '800', '900'], variable: '--font-rounded', display: 'swap' });
 
 /** 同工在報到現場使用的現場報名頁：沿用家長端的報名表樣式（.theme-rainbow） */
 export default function OnsiteLayout({ children }: { children: React.ReactNode }) {

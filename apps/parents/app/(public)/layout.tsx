@@ -1,13 +1,10 @@
 import Link from 'next/link';
-import { Nunito } from 'next/font/google';
 import { BrandFooter } from '@kids/ui';
+import { rounded } from '@kids/registration-core/fonts';
 import { Sparkle } from '@kids/registration-core/components/Rainbow';
 import '@kids/registration-core/theme-rainbow.css';
 
 export const dynamic = 'force-dynamic';
-
-/** 圓體英數字；中文沒有對應字形，會落到系統字型 */
-const rounded = Nunito({ subsets: ['latin'], weight: ['600', '700', '800', '900'], variable: '--font-rounded', display: 'swap' });
 
 /** 家長端版面：與後台／同工系統不同，採用 .theme-rainbow（粉彩天空、糖果色按鈕、大圓角） */
 export default function PublicLayout({ children }: { children: React.ReactNode }) {

@@ -15,7 +15,14 @@
     "dev:data-tools": "npm run dev -w @kids/data-tools",
     "dev:smallgroups": "npm run dev -w @kids/smallgroups",
     "build": "npm run build --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "check:boundaries": "node scripts/check-boundaries.mjs"
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/tsconfig.json",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "test:unit": "tsx --test tests/unit/*.test.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "tsx tests/e2e/build.ts && E2E_PROD=1 playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "tsx": "4.23.16"
   }
 }

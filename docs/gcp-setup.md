@@ -118,6 +118,8 @@ Settings → Environments 建立 `staging`、`production`（production 建議勾
 | `GOOGLE_MASTER_SHEET_ID` | 該環境的主資料試算表 ID（staging 建議用另一份試算表） |
 | `MONGODB_DB` | `kids_stg` / `kids` |
 | `DATA_BACKEND` | `mongo`（未設定預設 mongo） |
+| `SITE_DOMAIN` | 選填，同工入口自訂網域，例如 `admin-ppc-kids.joyang.org`（見「八之一」） |
+| `PARENT_DOMAIN` | 選填，家長端自訂網域，例如 `ppc-kids.joyang.org` |
 
 這些都不是機密，機密只放在 Secret Manager。
 
@@ -146,6 +148,23 @@ done
 ```
 
 Sheet 上的修改寫回仍使用 Apps Script（`scripts/apps-script/Sync.gs`）：Script Properties 的 `ADMIN_BASE_URL` 填 `https://kids-<env>-registration-<專案編號>.asia-east1.run.app/admin`。有了 Cloud Scheduler 後，可把 `Sync.gs` 的 `TICK_MINUTES` 改大（例如 30），只用來補裝新活動的編輯觸發。
+
+## 八之一、自訂網域
+
+正式環境目前綁定：
+
+| 網域 | Cloud Run 服務 | 用途 |
+|---|---|---|
+| `ppc-kids.joyang.org` | `kids-prod-parents` | 家長端（前台） |
+| `admin-ppc-kids.joyang.org` | `kids-prod-registration` | 同工端統一入口（後台；/admin、/checkin 等由此轉送） |
+
+新增一組網域的步驟：
+
+1. 網域要先在 GCP 驗證（`gcloud domains list-user-verified` 看得到）
+2. 建立對應：`gcloud beta run domain-mappings create --service <服務> --domain <網域> --region $REGION`
+3. 到 DNS（joyang.org 在 Cloudflare）加 `CNAME <名稱> → ghs.googlehosted.com`，**Proxy 狀態設為 DNS only（灰色雲）**，否則 Google 無法簽發憑證
+4. 憑證約 15 分鐘～數小時後生效：`gcloud beta run domain-mappings describe --domain <網域> --region $REGION`
+5. GitHub Environment 設變數 `SITE_DOMAIN`（同工入口網域）、`PARENT_DOMAIN`（家長端網域），重新部署後網站內的連結、QR、Server Action 允許來源才會改用自訂網域；沒設則用 run.app 網址
 
 ## 九、日常操作
 

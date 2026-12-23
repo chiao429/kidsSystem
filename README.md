@@ -154,6 +154,8 @@ push 到 `main` 自動部署 staging，推送 `v*` tag 部署 production（`.git
 ```bash
 npm run check:boundaries   # app 之間不可互相 import
 npm run typecheck
+npm run test:unit          # 單元測試
+npm run test:e2e           # 瀏覽器測試：自動啟動七個 app、使用獨立的假資料（請先關掉 npm run dev）
 npm run build
 ```
 

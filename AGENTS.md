@@ -73,7 +73,11 @@ npm run dev -- --only admin,checkin  # 只開部分
 ```bash
 npm run check:boundaries
 npm run typecheck
+npm run test:unit
+npm run test:e2e   # 會自己啟動七個 app，請先關掉 npm run dev；第一次要先 npx playwright install chromium
 ```
+
+端對端測試（`tests/e2e`）使用自己的假資料（`tests/e2e/.data`），不會讀寫 `.local-sheets` 或資料庫。PR 與部署前都會自動執行（`.github/workflows/ci.yml`，用 `npm run test:e2e:prod`：先建置正式版再測，較省記憶體）。
 
 ## 部署
 
