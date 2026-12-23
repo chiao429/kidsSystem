@@ -120,6 +120,7 @@ jobs:
             --build-arg ROLLCALL_ORIGIN=${{ steps.urls.outputs.rollcall }} \
             --build-arg DATA_TOOLS_ORIGIN=${{ steps.urls.outputs.datatools }} \
             --build-arg SMALLGROUPS_ORIGIN=${{ steps.urls.outputs.smallgroups }} \
+            --build-arg MERGED_ZONES=${{ vars.MERGED_ZONES }} \
             -t ${{ steps.urls.outputs.image }} .
           docker push ${{ steps.urls.outputs.image }}
 
@@ -127,15 +128,17 @@ jobs:
         run: |
           S="kids-${ENV_NAME}"
           SECRETS="AUTH_SECRET=${S}-auth-secret:latest,MONGODB_URI=${S}-mongodb-uri:latest,GOOGLE_PRIVATE_KEY=${S}-google-private-key:latest"
-          if [ "${{ matrix.app }}" = "admin" ]; then SECRETS="$SECRETS,SYNC_TOKEN=${S}-sync-token:latest"; fi
+          # 同步與 LINE 的程式也在統一入口裡（MERGED_ZONES 切換後由入口處理），所以兩邊都要帶
+          if [ "${{ matrix.app }}" = "admin" ] || [ "${{ matrix.app }}" = "registration" ]; then SECRETS="$SECRETS,SYNC_TOKEN=${S}-sync-token:latest"; fi
           # 初始管理員密碼（帳號 admin，只在還沒有系統管理員帳號時有效）；目前只有 staging 建了這個 secret
           if [ "${ENV_NAME}" = "stg" ]; then SECRETS="$SECRETS,ADMIN_BOOTSTRAP_PASSWORD=${S}-admin-bootstrap-password:latest"; fi
           # LINE 推播（小組系統）：環境變數 LINE_ENABLED=true 且已在 Secret Manager 建好三個 secret 才帶入
-          if [ "${{ matrix.app }}" = "smallgroups" ] && [ "${{ vars.LINE_ENABLED }}" = "true" ]; then
+          if { [ "${{ matrix.app }}" = "smallgroups" ] || [ "${{ matrix.app }}" = "registration" ]; } && [ "${{ vars.LINE_ENABLED }}" = "true" ]; then
             SECRETS="$SECRETS,LINE_CHANNEL_ACCESS_TOKEN=${S}-line-channel-access-token:latest,LINE_CHANNEL_SECRET=${S}-line-channel-secret:latest,LINE_CRON_TOKEN=${S}-line-cron-token:latest"
           fi
           # 統一入口（registration）所有請求都會經過，保持一個常駐避免冷啟動；其他系統閒置時縮到 0
-          MIN=0; if [ "${{ matrix.app }}" = "registration" ]; then MIN=1; fi
+          # 它同時容納所有同工系統，記憶體也要多一些
+          MIN=0; MEMORY=512Mi; if [ "${{ matrix.app }}" = "registration" ]; then MIN=1; MEMORY=1Gi; fi
           # 環境變數以 | 分隔（^|^）：SITE_HOST 內含逗號、service account email 內含 @，都不能當分隔符號
           gcloud run deploy ${{ steps.urls.outputs.service }} \
             --image ${{ steps.urls.outputs.image }} \
@@ -143,7 +146,7 @@ jobs:
             --service-account "${{ vars.RUNTIME_SA }}" \
             --allow-unauthenticated \
             --port 8080 \
-            --memory 512Mi \
+            --memory $MEMORY \
             --min-instances $MIN \
             --max-instances 5 \
             --cpu-boost \

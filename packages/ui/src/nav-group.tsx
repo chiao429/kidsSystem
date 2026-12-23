@@ -108,8 +108,11 @@ const itemClass = (current: boolean) =>
 /** 同一個系統的頁面回傳 app 內路徑（給 <Link>，只換內容不重載整頁）；其他系統回傳 null（要整頁導向） */
 function inAppPath(href: string): string | null {
   const base = basePath();
-  // 統一入口（registration）沒有前綴，分不出哪些路徑是自己的，一律整頁導向
-  if (!base) return null;
+  // 統一入口（registration）沒有前綴：由 next.config.js 列出哪些路徑是自己處理的
+  if (!base) {
+    const local = (process.env.NEXT_PUBLIC_LOCAL_PATHS ?? '').split(',').filter(Boolean);
+    return local.some((p) => href === p || href.startsWith(`${p}/`)) ? href : null;
+  }
   if (href === base) return '/';
   return href.startsWith(`${base}/`) ? href.slice(base.length) : null;
 }
@@ -177,7 +180,17 @@ export function MobileMenu({ menu, user, logoutAction, title }: { menu: MenuSect
   const active = useActiveHref(menu);
   // 換頁後收起選單
   useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => setPinned(document.documentElement.hasAttribute('data-menu-pinned')), []);
+  useEffect(() => {
+    // 登入後畫面是局部更新，Shell 開頭的 script 不會執行，這裡補上固定狀態
+    let next = true;
+    try {
+      next = localStorage.getItem(MENU_PIN_KEY) !== '0';
+    } catch {
+      // 讀不到就用預設（固定）
+    }
+    document.documentElement.toggleAttribute('data-menu-pinned', next);
+    setPinned(next);
+  }, []);
   const togglePin = () => {
     const next = !pinned;
     setPinned(next);
