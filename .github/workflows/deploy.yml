@@ -21,17 +21,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 檢查與測試（PR 也會跑同一份，見 ci.yml）
   check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run check:boundaries
-      - run: npm run typecheck
+    uses: ./.github/workflows/ci.yml
 
   plan:
     runs-on: ubuntu-latest
