@@ -143,3 +143,8 @@ vite.config.ts.timestamp-*
 
 # 產生給匯入用的檔案（不 commit）
 exports/
+
+# 自動測試
+tests/e2e/.data/
+test-results/
+playwright-report/
