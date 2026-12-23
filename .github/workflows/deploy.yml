@@ -136,6 +136,7 @@ jobs:
           fi
           # 統一入口（registration）所有請求都會經過，保持一個常駐避免冷啟動；其他系統閒置時縮到 0
           MIN=0; if [ "${{ matrix.app }}" = "registration" ]; then MIN=1; fi
+          # 環境變數以 | 分隔（^|^）：SITE_HOST 內含逗號、service account email 內含 @，都不能當分隔符號
           gcloud run deploy ${{ steps.urls.outputs.service }} \
             --image ${{ steps.urls.outputs.image }} \
             --region "$REGION" \
@@ -149,6 +150,6 @@ jobs:
             --network default \
             --subnet default \
             --vpc-egress all-traffic \
-            --set-env-vars "^@^DATA_BACKEND=${{ vars.DATA_BACKEND || 'mongo' }}@MONGODB_DB=${{ vars.MONGODB_DB }}@GOOGLE_MASTER_SHEET_ID=${{ vars.GOOGLE_MASTER_SHEET_ID }}@GOOGLE_SERVICE_ACCOUNT_EMAIL=${{ vars.GOOGLE_SERVICE_ACCOUNT_EMAIL }}@SITE_HOST=${{ steps.urls.outputs.host }}" \
+            --set-env-vars "^|^DATA_BACKEND=${{ vars.DATA_BACKEND || 'mongo' }}|MONGODB_DB=${{ vars.MONGODB_DB }}|GOOGLE_MASTER_SHEET_ID=${{ vars.GOOGLE_MASTER_SHEET_ID }}|GOOGLE_SERVICE_ACCOUNT_EMAIL=${{ vars.GOOGLE_SERVICE_ACCOUNT_EMAIL }}|SITE_HOST=${{ steps.urls.outputs.host }}" \
             --set-secrets "$SECRETS" \
             --quiet
