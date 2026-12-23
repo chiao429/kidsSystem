@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
-import { env } from './env';
+import { SEPARATE, env } from './env';
 
-/** 用測試的環境變數建置全部 app（NEXT_PUBLIC_* 與轉送目的地在建置時就寫入程式） */
-const queue = ['admin', 'checkin', 'registration', 'smallgroups', 'parents', 'rollcall', 'data-tools'];
+/** 用測試的環境變數建置要測的 app（NEXT_PUBLIC_* 與轉送目的地在建置時就寫入程式） */
+const queue = SEPARATE ? ['admin', 'checkin', 'registration', 'smallgroups', 'parents', 'rollcall', 'data-tools'] : ['registration', 'parents'];
 const CONCURRENCY = 3;
 
 function build(app: string): Promise<void> {

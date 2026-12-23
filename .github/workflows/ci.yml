@@ -22,7 +22,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
 
+  # merged：同工系統都在統一入口；separate：轉送到獨立部署的舊 app（舊服務刪除前都要能退回）
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [merged, separate]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -34,10 +39,12 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e:prod
+        env:
+          E2E_SEPARATE: ${{ matrix.mode == 'separate' && '1' || '' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.mode }}
           path: |
             playwright-report
             test-results

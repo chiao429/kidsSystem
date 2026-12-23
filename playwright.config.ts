@@ -1,23 +1,27 @@
 import { defineConfig, devices } from '@playwright/test';
-import { ENTRY, env } from './tests/e2e/env';
+import { ENTRY, SEPARATE, env } from './tests/e2e/env';
 
 /**
- * 端對端測試：啟動全部 app，一律從統一入口（3001）操作，和正式環境的使用方式相同。
+ * 端對端測試：啟動入口與家長端（E2E_SEPARATE=1 時再加上五個舊的獨立 app），一律從統一入口（3001）操作，和正式環境的使用方式相同。
  *
  * - npm run test:e2e：開發伺服器，改完程式直接測
  * - npm run test:e2e:prod：先建置再測，CI 使用。七個開發伺服器同時編譯約需 14 GB 記憶體，GitHub 的機器不夠
  */
 const production = process.env.E2E_PROD === '1';
 
-/** 各 app 的健康檢查網址 */
-const servers: [app: string, url: string][] = [
-  ['registration', `${ENTRY}/login`],
+const OLD_APPS: [app: string, url: string][] = [
   ['checkin', 'http://localhost:3002/checkin/login'],
   ['rollcall', 'http://localhost:3003/rollcall/login'],
   ['admin', 'http://localhost:3004/admin/login'],
   ['data-tools', 'http://localhost:3005/data-tools/login'],
   ['smallgroups', 'http://localhost:3006/groups/login'],
+];
+
+/** 各 app 的健康檢查網址 */
+const servers: [app: string, url: string][] = [
+  ['registration', `${ENTRY}/login`],
   ['parents', 'http://localhost:3007/privacy'],
+  ...(SEPARATE ? OLD_APPS : []),
 ];
 
 export default defineConfig({

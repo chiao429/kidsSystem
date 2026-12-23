@@ -22,6 +22,8 @@ export const EVENT = { id: 'e2e-a', name: '測試活動甲' };
 /** manager、staff 沒有權限的活動 */
 export const OTHER_EVENT = { id: 'e2e-b', name: '測試活動乙' };
 export const RED = { id: 'G-RED', name: '紅隊' };
+/** 測試小組；組員由測試加入 */
+export const SMALL_GROUP = { id: 'SG-A', name: '測試小組' };
 export const BLUE = { id: 'G-BLUE', name: '藍隊' };
 
 /** 每位孩子只給一個測試用，測試之間互不影響 */
@@ -33,6 +35,7 @@ export const KIDS = {
   rollA: '測試點名甲',
   rollB: '測試點名乙',
   move: '測試換隊',
+  smallGroup: '測試組員',
 } as const;
 const TEAM_OF: Partial<Record<keyof typeof KIDS, string>> = { rollA: RED.id, rollB: RED.id, absent: BLUE.id };
 
@@ -78,6 +81,7 @@ export function seed() {
       account(ACCOUNTS.newcomer, '新同工', 'staff', { 可管理活動: EVENT.id, 需改密碼: 'Y' }),
     ],
     活動: [event(EVENT), event(OTHER_EVENT)],
+    小組: [{ 小組ID: SMALL_GROUP.id, 名稱: SMALL_GROUP.name, 基地: '思麥特', 排序: '1', 負責人: ACCOUNTS.staff, 狀態: '啟用' }],
     家庭: kids.map((k) => ({ 家庭ID: `H-${k.no}`, 主要聯絡人: `家長${k.no}`, 電話: `090000000${k.no}` })),
     成員: kids.map((k) => ({ 成員ID: `M-${k.no}`, 家庭ID: `H-${k.no}`, 姓名: k.姓名, 性別: '男', 年級: '二年級', 類型: '兒童' })),
   }));
