@@ -1,6 +1,6 @@
 # 同工端合併計畫：7 個部署變 2 個
 
-- 狀態：階段 0 進行中
+- 狀態：階段 1–6 的程式已完成，等待各環境切換；production 尚未發布階段 0
 - 日期：2026-12-23
 - 範圍：把 6 個同工系統合成一個 app（內部分模組），家長端 `apps/parents` 維持獨立
 
@@ -9,6 +9,26 @@
 以現有的統一入口 `apps/registration` 為基底，把其他 5 個系統一次一個搬進來，網址、資料庫、登入 cookie 都不變。搬進來的程式先跟著部署但不啟用，確認後才切換；切換後舊服務仍保留，出問題可以退回。
 
 順序：`data-tools` → `rollcall` → `smallgroups` → `checkin` → `admin`。
+
+## 目前進度
+
+| 項目 | 程式 | staging | production |
+|---|---|---|---|
+| 階段 0：測試、快取、CI | 完成 | 已部署 | 尚未發布 |
+| 階段 1：入口可容納模組 | 完成 | 未部署 | 未部署 |
+| 階段 2–6：五個系統 | 完成 | 未切換 | 未切換 |
+| 階段 7：收尾 | 要等切換與觀察結束 | — | — |
+
+程式一次搬完，但**切換仍要一個一個來**：`MERGED_ZONES` 沒設定時，行為與合併前相同（全部轉送到舊服務）。CI 對兩種模式都跑完整測試。
+
+### 切換一個系統的步驟
+
+1. 選沒有活動和聚會的時段。
+2. GitHub → Settings → Environments → 該環境 → `MERGED_ZONES` 加上系統名稱，依序為 `data-tools`、`rollcall`、`groups`、`checkin`、`admin`。
+3. 部署 registration：staging 在 Actions 手動執行 `deploy`；production 推 `v*` tag。
+4. 登入後實際操作一輪。有問題就到 Cloud Run 把 `kids-<env>-registration` 的流量切回上一個修訂版本，再把變數改回來。
+
+切換時正開著舊畫面的人，按按鈕可能失敗，重新整理即可。
 
 ## 為什麼合併
 
@@ -84,7 +104,7 @@ packages/                     不變
 
 ### 階段 0：準備（不影響使用者）
 
-- [ ] 處理本機未提交的自訂網域修改（`deploy.yml`、`gcp-setup.md`），並確認 staging 正常
+- [x] 處理本機未提交的自訂網域修改（`deploy.yml`、`gcp-setup.md`），並確認 staging 正常
 - [ ] 把 `main` 目前的內容發布到 production，讓合併從一致的版本開始
 - [x] 修改 `packages/sheets-core/src/cache.ts` 的有效時間判斷，並加單元測試
 - [x] 建立瀏覽器自動測試（Playwright，搭配本機 JSON 資料），先涵蓋現況：
@@ -98,13 +118,14 @@ packages/                     不變
 
 ### 階段 1：入口變成可以容納模組
 
-- [ ] `next.config.js` 支援 `MERGED_ZONES`，`Dockerfile` 與 `deploy.yml` 一併傳入
-- [ ] 統一登入頁：`/login` 改為任何有效帳號都能登入，沒有 `next` 時回 `/staff`（目前只接受有「匯入」權限的帳號）
-- [ ] 一併修正：從 `/staff` 登入後沒有整頁重新載入，左側選單要等下次換頁才會固定顯示（既有問題，階段 0 測試時發現）
-- [ ] `Shell` 新增首頁連結參數；目前標題固定連到該系統的 `/`，合併後會變成入口首頁
-- [ ] 左側選單（`packages/ui/src/nav-group.tsx`）改為知道哪些系統已併入：已併入的只換內容，其餘維持整頁導向
-- [ ] `check-boundaries.mjs` 加入模組規則、連結前綴檢查，也要能抓到動態 `import()`
-- [ ] 補上模組需要的套件（例如 `jsqr`），Tailwind 掃描路徑加入 `modules/`
+- [x] `next.config.js` 支援 `MERGED_ZONES`，`Dockerfile` 與 `deploy.yml` 一併傳入
+- [x] 統一登入頁：`/login` 改為任何有效帳號都能登入，沒有 `next` 時回 `/staff`（目前只接受有「匯入」權限的帳號）
+- [x] 一併修正：從 `/staff` 登入後沒有整頁重新載入，左側選單要等下次換頁才會固定顯示（既有問題，階段 0 測試時發現）
+- [x] 關閉 Next 的 30 秒畫面沿用（`staleTimes`）：獨立部署時換系統會整頁重載，合併後只換內容，否則會看到剛才的舊資料
+- [x] `Shell` 新增首頁連結參數；目前標題固定連到該系統的 `/`，合併後會變成入口首頁
+- [x] 左側選單（`packages/ui/src/nav-group.tsx`）改為知道哪些系統已併入：已併入的只換內容，其餘維持整頁導向
+- [x] `check-boundaries.mjs` 加入模組規則、連結前綴檢查，也要能抓到動態 `import()`
+- [x] 補上模組需要的套件（例如 `jsqr`），Tailwind 掃描路徑加入 `modules/`
 
 **完成條件：** 使用者看不出任何改變，階段 0 的測試全部通過。
 
@@ -120,13 +141,13 @@ packages/                     不變
 
 每個系統都照同一份清單做：
 
-1. [ ] 把 `app/`、`lib/`、`components/` 複製到新位置，舊資料夾先不動
-2. [ ] 改 import 路徑：`@/lib/…` → `@/modules/<模組>/lib/…`
-3. [ ] 補上連結、`redirect`、`router.push`、`withBase`、`revalidatePath` 的前綴
-4. [ ] 移除該系統的登入、改密碼、無權限頁；切換後把舊網址（如 `/rollcall/login`）轉到共用頁，並保留 `next`
-5. [ ] 保留該系統的版面權限檢查、頁面標題與主題色
-6. [ ] 把該系統專用的機密加到入口服務的部署設定
-7. [ ] 跑 `check:boundaries`、`typecheck`、自動測試
+1. [x] 把 `app/`、`lib/`、`components/` 複製到新位置，舊資料夾先不動
+2. [x] 改 import 路徑：`@/lib/…` → `@/modules/<模組>/lib/…`
+3. [x] 補上連結、`redirect`、`router.push`、`withBase`、`revalidatePath` 的前綴
+4. [x] 移除該系統的登入、改密碼、無權限頁；切換後把舊網址（如 `/rollcall/login`）轉到共用頁，並保留 `next`
+5. [x] 保留該系統的版面權限檢查、頁面標題與主題色
+6. [x] 把該系統專用的機密加到入口服務的部署設定
+7. [x] 跑 `check:boundaries`、`typecheck`、自動測試
 8. [ ] staging 切換，實際操作一輪，並演練一次退回
 9. [ ] production 切換，觀察到至少一次實際使用（活動或小組聚會）沒有問題，才搬下一個
 
@@ -136,10 +157,15 @@ packages/                     不變
 
 - [ ] 移除轉送規則、`*_ORIGIN`、`MERGED_ZONES`、`SITE_HOST` 中不再需要的部分
 - [ ] 確認 5 個舊 app 資料夾都已刪除，清理 `package.json`、`Dockerfile`、`dev.mjs`、`deploy.yml`
-- [ ] 評估入口的記憶體、最大執行個體數與常駐數
+- [ ] 評估入口的記憶體、最大執行個體數與常駐數（本機以假資料、30 個同時連線量測：尖峰約 634 MB，已設為 1Gi；切換後再用 Cloud Run 的實際數字確認）
 - [ ] 更新 `AGENTS.md`、`ARCHITECTURE.md`、`README.md`、`docs/gcp-setup.md`
 - [ ] 確認舊服務沒有流量後，刪除 staging 與 production 共 10 個 Cloud Run 服務（**無法復原，執行前需要你確認**）
 - [ ] 決定是否把資料夾改名為 `apps/staff`；Cloud Run 服務名稱建議不改
+
+### 搬移時的發現
+
+- 後台「報表」的下載在獨立部署時會 404（表單網址少了 `/admin`），新舊兩邊都已修正並加上測試。
+- LINE Developers 的 Webhook 網址要確認是入口（`…registration…/groups/api/line/webhook`）；如果填的是舊的 smallgroups 服務，刪除舊服務前必須改掉。
 
 ## 什麼時候停下來
 

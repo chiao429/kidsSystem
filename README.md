@@ -2,6 +2,8 @@
 
 由五個**獨立**系統組成。正式資料存放在 MongoDB（`DATA_BACKEND=mongo`），Google Sheets 為自動同步的鏡像（部分欄位可在 Sheet 上修改並寫回）；未設定時仍可直接讀寫 Google Sheets。系統之間不互相呼叫，只透過共用的資料表交換資料，並由資料層強制檢查讀寫權責（規則見 [ARCHITECTURE.md](ARCHITECTURE.md)）。
 
+> 同工端的五個系統正在合併進 `apps/registration`，下面各自的資料夾是保留用來退回的舊版。現況見 [合併計畫](docs/plans/staff-app-merge-plan.md)，開發規則見 [AGENTS.md](AGENTS.md)。
+
 ```
 kidsSystem/
 ├── apps/                    每個系統一個資料夾，可獨立開發、部署
@@ -63,12 +65,11 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3001
 SITE_HOST=localhost:3001
 ```
 
-registration 另外設定 `ADMIN_ORIGIN=http://localhost:3004`、`CHECKIN_ORIGIN=http://localhost:3002`、`ROLLCALL_ORIGIN=http://localhost:3003`、`DATA_TOOLS_ORIGIN=http://localhost:3005`。
+同工系統預設由 registration 自己處理（`MERGED_ZONES`，`npm run dev` 會自動設定）。只有用 `--separate` 啟動舊 app 時，registration 才需要另外設定 `ADMIN_ORIGIN=http://localhost:3004`、`CHECKIN_ORIGIN=http://localhost:3002`、`ROLLCALL_ORIGIN=http://localhost:3003`、`DATA_TOOLS_ORIGIN=http://localhost:3005`。
 
 ```bash
-npm run dev              # 一次啟動五個 app，從 http://localhost:3001 進入（/staff 為同工入口）
-npm run dev -- --only admin,registration
-npm run dev:admin        # 也可單獨啟動，例如 http://localhost:3004/admin
+npm run dev              # 啟動同工端與家長端，從 http://localhost:3001 進入（/staff 為同工入口）
+npm run dev -- --separate   # 五個同工系統改用舊的獨立 app
 node scripts/make-sample-legacy.mjs .local-sheets   # 產生假資料，在報名系統 /import 以「試算表連結 = legacy-sample、分頁 = 報名」匯入
 ```
 
@@ -152,10 +153,11 @@ push 到 `main` 自動部署 staging，推送 `v*` tag 部署 production（`.git
 ## 檢查
 
 ```bash
-npm run check:boundaries   # app 之間不可互相 import
+npm run check:boundaries   # app 與模組的邊界、站內路徑前綴
 npm run typecheck
 npm run test:unit          # 單元測試
-npm run test:e2e           # 瀏覽器測試：自動啟動七個 app、使用獨立的假資料（請先關掉 npm run dev）
+npm run test:e2e           # 瀏覽器測試：使用獨立的假資料（請先關掉 npm run dev）
+npm run test:e2e:separate  # 同上，但五個同工系統用舊的獨立 app
 npm run build
 ```
 

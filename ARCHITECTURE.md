@@ -2,7 +2,7 @@
 
 ## 規則
 
-1. **app 之間不得互相 import**。`apps/*` 只能依賴 `packages/*`。
+1. **app 之間不得互相 import**。`apps/*` 只能依賴 `packages/*`。同工端（`apps/registration`）內的模組 `modules/*` 之間也適用同一條規則。
 2. **系統之間只透過共用的資料表溝通**（`DATA_BACKEND=mongo` 時為同一個 MongoDB database；否則為 Google Sheets），不互相呼叫 API。Google Sheet 在 mongo 模式下是鏡像，不是正式資料。
 3. `packages/` 只放「契約」與「基礎設施」，不放任何系統的業務邏輯：
    - `schema`：分頁/欄位定義、狀態值、ID 規則
@@ -15,6 +15,8 @@
 7. 小隊與課程統一為「分組」：`分組`（類型 小隊｜課程）＋`分組成員`（每人每組一列，含負責人）。報到、點名、時間表都以 `分組ID` 關聯；名稱只在 Sheet 鏡像中計算顯示。
 
 ## 統一入口與登入
+
+> 正在合併：五個同工系統的程式已搬進 registration，`MERGED_ZONES` 列出的系統由它直接處理，其餘才照下面的方式轉送。見 [合併計畫](docs/plans/staff-app-merge-plan.md)。
 
 一個網址、五個獨立部署：registration 是 root zone，以 Next.js rewrites 把 `/admin`、`/checkin`、`/rollcall`、`/data-tools` 轉送到各自的專案（各設相同的 `basePath`）。
 
