@@ -1,3 +1,4 @@
+import { requireSession } from '@kids/auth/next';
 import QRCode from 'qrcode';
 import { notFound } from 'next/navigation';
 import { Card, Empty, buttonClass, withBase } from '@kids/ui';
@@ -8,6 +9,8 @@ import { saveSurvey } from '@/lib/survey-actions';
 import { surveyResponses, surveys } from '@/lib/tables';
 
 export default async function SurveyDetailPage({ params }: { params: { eventId: string; surveyId: string } }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'admin', eventId: params.eventId });
   const event = await getEvent(params.eventId);
   const survey = await surveys(event.活動ID).findById(params.surveyId);
   if (!survey) notFound();

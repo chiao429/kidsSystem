@@ -35,7 +35,7 @@ apps/registration/modules/<模組>/    lib/（tables.ts、actions.ts…）、com
 3. **寫入權限**：每張表有 owner（只有 owner 能新增/刪除列），其他 app 只能改 `updatableBy` 列出的欄位。定義在 `packages/schema/src/tables.ts`，`SheetTable` 寫入時強制檢查。要讓某 app 寫新欄位 → 改那裡。
 4. 欄位一律用**中文標題名稱**存取、依 **ID** 更新；活動資料以 `eventId` 分範圍。
 5. **表單 `name` 屬性必須是英文**（Next 14 Server Action 會把中文 name 解壞）。
-6. 每個 Server Action / Route Handler / 頁面自己呼叫 `requireSession({ permission, eventId })` 檢查權限。
+6. 每個 Server Action / Route Handler / 頁面自己呼叫 `requireSession({ permission, eventId })` 檢查權限，而且在讀資料之前。**只在 layout 檢查擋不住**：頁面資料會夾在轉址的回應裡（`check:boundaries` 會檢查）。
 7. 模組裡的站內路徑（`<Link>`、`<a>`、`redirect`、`revalidatePath`、表單 `action`）**一律用模組 `path.ts` 的函式**，例如 `rollcallPath('/e/…')`。漏掉前綴時 `/e/…` 會被轉到家長端，`revalidatePath` 則不報錯但畫面是舊的。連到家長端用 `parentUrl()`。
 
 ## 資料存取範例
@@ -51,6 +51,8 @@ await checkIns(eventId).append([row]);
 await checkIns(eventId).updateByIds([{ id, changes }]);
 await checkIns(eventId).upsertByKey(['報名ID', '分組ID'], row); // 防重複
 ```
+
+「先讀再決定怎麼寫」（名額、序號）要包在 `exclusively(key, fn)` 裡：同一個 key 一次只處理一筆、全部成功才生效；`fn` 可能重跑，裡面不要設定 cookie 或呼叫 `ensure()`。只是避免覆寫既有紀錄時，用 `upsertByKey(..., { unless })`。
 
 新 ID 用 `newId('xxID')`，時間用 `nowString()`（皆來自 `@kids/schema`）。
 
@@ -81,6 +83,7 @@ npm run dev -- --separate  # 五個同工系統改用舊的獨立 app
 npm run check:boundaries
 npm run typecheck
 npm run test:unit
+npm run test:mongo         # 多實例同時寫入；改到 packages/sheets-core、報名、報到時要跑，需設定 TEST_MONGODB_URI（replica set，用完即刪的測試資料庫）
 npm run test:e2e           # 會自己啟動 app，請先關掉 npm run dev；第一次要先 npx playwright install chromium
 npm run test:e2e:separate  # 舊的獨立部署模式（改到 packages/ 或入口設定時要跑）
 ```

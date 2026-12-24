@@ -72,6 +72,8 @@ export default async function RegistrationsPage({
   params: { eventId: string };
   searchParams: { q?: string; status?: string; course?: string; edit?: string };
 }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'admin', eventId: params.eventId });
   const event = await getEvent(params.eventId);
   const [all, state, allMembers, allHouseholds] = await Promise.all([registrations(event.活動ID).all(), loadGroupState(event.活動ID), members().all(), households().all()]);
   const memberById = new Map(allMembers.map((m) => [m.成員ID, m]));

@@ -77,6 +77,8 @@ async function deleteSlot(eventId: string, id: string) {
 }
 
 export default async function SchedulePage({ params }: { params: { eventId: string } }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'admin', eventId: params.eventId });
   const event = await getEvent(params.eventId);
   const [slots, gg] = await Promise.all([schedules(event.活動ID).all(), groups(event.活動ID).all()]);
   const types = GROUP_TYPES.filter((t) => hasGroupType(event.rules, t));

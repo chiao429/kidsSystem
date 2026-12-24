@@ -1,7 +1,9 @@
+import { requireSession } from '@kids/auth/next';
 import { COURSE_IMPORT_HEADERS } from '@/modules/admin/lib/course-fields';
 import { csvResponse } from '@/modules/admin/lib/csv';
 
-export function GET() {
+export function GET(_req: Request, { params }: { params: { eventId: string } }) {
+  requireSession({ permission: 'admin', eventId: params.eventId });
   return csvResponse(
     [
       [...COURSE_IMPORT_HEADERS],

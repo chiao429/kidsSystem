@@ -1,3 +1,4 @@
+import { requireSession } from '@kids/auth/next';
 import { Badge, Card, Empty, Stat, Table, buttonClass, withBase } from '@kids/ui';
 import { GroupType, RegistrationStatus, hasGroupType } from '@kids/schema';
 import { getEvent } from '@/lib/events';
@@ -10,6 +11,8 @@ export default async function RosterPage({
   params: { eventId: string };
   searchParams: { group?: string; all?: string };
 }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'data-tools', eventId: params.eventId });
   const event = await getEvent(params.eventId);
   const statuses = searchParams.all ? Object.values(RegistrationStatus).filter((s) => s !== '取消') : undefined;
   const kids = await loadRoster(event.活動ID, { statuses });
