@@ -28,7 +28,8 @@ const tourSteps: TourStep[] = [
 export default async function Page({ params, searchParams }: { params: { eventId: string }; searchParams: { source?: string } }) {
   const event = await getEvent(params.eventId);
   if (!event) notFound();
-  const source = searchParams.source === RegistrationSource.OnSite ? RegistrationSource.OnSite : RegistrationSource.Online;
+  // 現場報名只給有這場活動權限的同工；其他人帶 source=現場 進來就當一般線上報名
+  const source = searchParams.source === RegistrationSource.OnSite && isStaff(event.活動ID) ? RegistrationSource.OnSite : RegistrationSource.Online;
   const w = registrationWindow(event);
   if (!w.open && source !== RegistrationSource.OnSite) return (
       <>
@@ -37,7 +38,7 @@ export default async function Page({ params, searchParams }: { params: { eventId
       </>
     );
   // 同工現場報名才可直接用手機查詢；家長端要 PIN，這台裝置記住的家庭可直接繼續
-  const staff = source === RegistrationSource.OnSite && isStaff();
+  const staff = source === RegistrationSource.OnSite;
   const familyId = staff ? null : verifiedFamilyId();
   const family = familyId ? (await households().all()).find((h) => h.家庭ID === familyId) : undefined;
   return (

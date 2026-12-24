@@ -14,9 +14,10 @@ import {
   type RegistrationTable,
   type RowOf,
 } from '@kids/schema';
-import { readRawTab } from '@kids/sheets-core';
+import { exclusively, readRawTab } from '@kids/sheets-core';
 import { isActive, nextSerial } from './eligibility';
 import type { EventInfo } from './events';
+import { registrationLock } from './lock';
 import { households, members, registrations } from './tables';
 
 type Raw = Record<string, string>;
@@ -82,7 +83,11 @@ export interface ImportSummary {
   alreadyRegistered: number;
 }
 
-export async function importRows(event: EventInfo, raw: Raw[], dryRun: boolean): Promise<ImportSummary> {
+export function importRows(event: EventInfo, raw: Raw[], dryRun: boolean): Promise<ImportSummary> {
+  return dryRun ? processRows(event, raw, true) : exclusively(registrationLock(event.活動ID), () => processRows(event, raw, false));
+}
+
+async function processRows(event: EventInfo, raw: Raw[], dryRun: boolean): Promise<ImportSummary> {
   const now = nowString();
   const [hh, mm, regs] = await Promise.all([
     households().all({ fresh: true }),

@@ -18,6 +18,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/tsconfig.json",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "test:unit": "tsx --test tests/unit/*.test.ts",
+    "test:mongo": "tsx --test tests/mongo/*.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:prod": "tsx tests/e2e/build.ts && E2E_PROD=1 playwright test",
     "test:e2e:separate": "E2E_SEPARATE=1 npm run test:e2e:prod"

@@ -1,3 +1,4 @@
+import { requireSession } from '@kids/auth/next';
 import { Card, Stat, Table, withBase } from '@kids/ui';
 import { getEvent } from '@/lib/events';
 import { DATASETS, summary } from '@/lib/reports';
@@ -20,6 +21,8 @@ function Breakdown({ title, rows }: { title: string; rows: readonly (readonly [s
 }
 
 export default async function ReportsPage({ params }: { params: { eventId: string } }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'admin', eventId: params.eventId });
   const event = await getEvent(params.eventId);
   const s = await summary(event.活動ID);
   return (

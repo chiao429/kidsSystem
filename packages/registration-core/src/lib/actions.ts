@@ -16,6 +16,7 @@ import {
   normalizePhone,
   nowString,
 } from '@kids/schema';
+import { exclusively } from '@kids/sheets-core';
 import { checkMember, initialStatus, isActive, isCourseFull, loadCourseState, nextSerial } from './eligibility';
 import {
   findHousehold,
@@ -31,7 +32,8 @@ import {
   verifyByChild,
   type FamilyAuthResult,
 } from './family-auth';
-import { getEvent, registrationWindow } from './events';
+import { getEvent, registrationWindow, type EventInfo } from './events';
+import { registrationLock } from './lock';
 import { groupMembers, groups, households, members, registrations } from './tables';
 import type { LookupResult, MemberInput, RegisterPayload, RegisterResult } from './types';
 
@@ -71,7 +73,7 @@ export async function onsiteFindFamily(phone: string): Promise<{ error?: string;
 export async function lookupHousehold(eventId: string, staffPhone?: string): Promise<LookupResult> {
   const event = await getEvent(eventId);
   if (!event) return { error: '找不到活動' };
-  const household = await resolveReturningFamily(staffPhone ? clean(staffPhone) : undefined);
+  const household = await resolveReturningFamily(staffPhone ? clean(staffPhone) : undefined, event.活動ID);
   if (!household) return { error: staffPhone ? '查無資料，請確認手機號碼，或改用「初次報名」' : '請先輸入手機與 PIN', needsLogin: !staffPhone };
 
   const [allMembers, regs] = await Promise.all([members().all(), registrations(event.活動ID).all()]);
@@ -163,13 +165,18 @@ export async function changeCourses(
   if (!event) return { error: '找不到活動' };
   const rules = event.rules;
   if (!rules.allowCourseChange) return { error: '本活動報名後無法修改課程，如需調整請聯絡主辦單位' };
-  const onSite = !!staffPhone && isStaff();
+  const onSite = !!staffPhone && isStaff(event.活動ID);
   if (!registrationWindow(event).open && !onSite) return { error: '已過報名期間，無法修改課程' };
-  const household = await resolveReturningFamily(staffPhone ? clean(staffPhone) : undefined);
+  const household = await resolveReturningFamily(staffPhone ? clean(staffPhone) : undefined, event.活動ID);
   if (!household) return { error: '登入已失效，請重新輸入手機與 PIN' };
+  // 名額檢查與寫入要一起完成，見 registrationLock
+  return exclusively(registrationLock(event.活動ID), () => writeCourses(event, household.家庭ID, 成員ID, courseIds, onSite));
+}
 
+async function writeCourses(event: EventInfo, 家庭ID: string, 成員ID: string, courseIds: string[], onSite: boolean): Promise<{ error?: string; errors?: string[]; 課程?: string; 課程ID?: string[] }> {
+  const rules = event.rules;
   const regs = await registrations(event.活動ID).all({ fresh: true });
-  const reg = regs.find((r) => isActive(r) && r.成員ID === clean(成員ID) && r.家庭ID === household.家庭ID);
+  const reg = regs.find((r) => isActive(r) && r.成員ID === clean(成員ID) && r.家庭ID === 家庭ID);
   if (!reg) return { error: '找不到這位孩子的報名' };
   const member = (await members().all({ fresh: true })).find((m) => m.成員ID === reg.成員ID);
   if (!member) return { error: '找不到這位孩子的資料' };
@@ -246,11 +253,26 @@ function cleanMember(m: MemberInput): MemberInput {
 export async function submitRegistration(payload: RegisterPayload): Promise<RegisterResult> {
   const event = await getEvent(payload.eventId);
   if (!event) return { error: '找不到活動' };
+  // 現場報名可以逾期、登記備取、不設 PIN：一律以登入的同工身分判斷，不能只看表單帶來的來源
   const onSite = payload.source === RegistrationSource.OnSite;
+  if (onSite && !isStaff(event.活動ID)) return { error: '現場報名需要同工登入，並有這場活動的權限，請重新登入後再試' };
   const window = registrationWindow(event);
   if (!window.open && !onSite) return { error: `目前無法報名：${window.reason}` };
   if (!payload.consent) return { error: '請勾選同意個人資料使用說明' };
 
+  // 交易中不能建立索引或補欄位（PIN、繳費欄位是後來加的），先做完
+  if (payload.mode === 'new') await households().ensure();
+  if (onSite) await registrations(event.活動ID).ensure();
+  const PIN雜湊 = payload.mode === 'new' && isValidPin(payload.pin ?? '') ? hashPin(payload.pin!) : '';
+  const res = await exclusively(registrationLock(event.活動ID), () => writeRegistration(event, payload, onSite, PIN雜湊));
+  if (!res.ids) return { error: res.error, errors: res.errors };
+  // 家長自己第一次報名完成：直接登入，之後回到「家長登入」不用再輸入 PIN（同工現場代填不登入）
+  if (res.newFamily && payload.pin && !onSite) signInFamily(res.newFamily, !!payload.remember);
+  return { ids: res.ids };
+}
+
+/** 檢查資格、分配名額與序號、寫入。在交易中執行，衝突時會整個重來，所以不能改到 payload 或設定 cookie */
+async function writeRegistration(event: EventInfo, payload: RegisterPayload, onSite: boolean, PIN雜湊: string): Promise<RegisterResult & { newFamily?: string }> {
   const rules = event.rules;
   const now = nowString();
   const selected = payload.members.map(cleanMember).filter((m) => m.selected);
@@ -268,7 +290,7 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
   let 家庭ID: string;
   let isNewHousehold = false;
   if (payload.mode === 'returning') {
-    const found = await resolveReturningFamily(payload.lookup?.phone);
+    const found = await resolveReturningFamily(payload.lookup?.phone, event.活動ID);
     if (!found) return { error: '家庭資料驗證已失效，請重新輸入手機與 PIN' };
     家庭ID = found.家庭ID;
   } else {
@@ -276,7 +298,7 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
     if (!household.主要聯絡人 || !/^09\d{8}$/.test(household.電話)) return { error: '請填寫聯絡人姓名與正確的手機號碼（09 開頭 10 碼）' };
     if (await findHousehold(household.電話)) return { error: '此手機號碼已有家庭資料，請改用「家長登入」' };
     // 線上第一次報名要設定 PIN，下次才能帶入資料；同工現場代填可以先不設（家長之後用孩子的姓名與生日驗證再設定）
-    if (payload.pin || !(onSite && isStaff())) {
+    if (payload.pin || !onSite) {
       if (!isValidPin(payload.pin ?? '')) return { error: '請設定 4 位數字的 PIN，下次報名時用來帶入資料' };
       if (payload.pin !== payload.pinConfirm) return { error: '兩次輸入的 PIN 不一致' };
     }
@@ -299,7 +321,6 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
   const regs = await registrations(event.活動ID).all({ fresh: true });
   const { courses, counts: courseCounts } = await loadCourseState(event.活動ID, rules, regs, true);
   // 同工現場報名：額滿課程可登記備取；備取的孩子只報這一門，不佔名額
-  const staffOnSite = onSite && isStaff();
   const waitlisted = new Set<MemberInput>();
   const errors: string[] = [];
   for (const m of selected) {
@@ -309,9 +330,9 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
       continue;
     }
     m.courses = Array.from(new Set(m.courses));
-    const err = checkMember(m, rules, regs, courses, courseCounts, { onSite, now: new Date(), allowWaitlist: staffOnSite });
+    const err = checkMember(m, rules, regs, courses, courseCounts, { onSite, now: new Date(), allowWaitlist: onSite });
     if (err) errors.push(err);
-    if (staffOnSite && m.courses.some((id) => { const g = courses.find((x) => x.分組ID === id); return !!g && isCourseFull(g, courseCounts); })) {
+    if (onSite && m.courses.some((id) => { const g = courses.find((x) => x.分組ID === id); return !!g && isCourseFull(g, courseCounts); })) {
       waitlisted.add(m);
       continue;
     }
@@ -321,9 +342,8 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
 
   // ── 寫入 ──
   if (isNewHousehold) {
-    await households().ensure();
     await households().append([
-      { 家庭ID, ...household, 建立時間: now, 更新時間: now, PIN雜湊: payload.pin ? hashPin(payload.pin) : '', PIN錯誤次數: '', PIN鎖定至: '', 測試: '' },
+      { 家庭ID, ...household, 建立時間: now, 更新時間: now, PIN雜湊, PIN錯誤次數: '', PIN鎖定至: '', 測試: '' },
     ]);
   } else {
     // 既有家庭可更新 Email / 地址
@@ -367,7 +387,7 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
   let active = regs.filter(isActive).length;
   // 現場收費：每位孩子的金額＝所選課程的材料費合計（備取的孩子不收）
   const feeOf = (m: MemberInput) => m.courses.reduce((sum, id) => sum + (Number(courses.find((c) => c.分組ID === id)?.材料費) || 0), 0);
-  const collector = staffOnSite ? currentStaffName() : '';
+  const collector = onSite ? currentStaffName() : '';
   const rows = selected.map((m) => ({
     報名ID: newId('報名ID'),
     序號: String(serial++),
@@ -382,15 +402,11 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
     備註: '',
     照片影片公開同意: payload.photoConsent ? '同意' : '不同意',
     後續活動通知同意: payload.followUpConsent ? '同意' : '不同意',
-    ...(staffOnSite && payload.paid && !waitlisted.has(m)
+    ...(onSite && payload.paid && !waitlisted.has(m)
       ? { 繳費狀態: PaymentStatus.Paid, 繳費金額: String(feeOf(m)), 繳費時間: now, 收款人: collector }
       : { 繳費狀態: PaymentStatus.Unpaid, 繳費金額: '', 繳費時間: '', 收款人: '' }),
   }));
-  // 繳費欄位是後來加的，現場報名寫入前先確認欄位存在
-  if (staffOnSite) await registrations(event.活動ID).ensure();
   await registrations(event.活動ID).append(rows);
-  // 家長自己第一次報名完成：直接登入，之後回到「家長登入」不用再輸入 PIN（同工現場代填不登入）
-  if (isNewHousehold && payload.pin && !(onSite && isStaff())) signInFamily(家庭ID, !!payload.remember);
   // 選課寫入分組成員（每人每門課一列）
   await groupMembers(event.活動ID).append(
     selected.flatMap((m, i) =>
@@ -407,5 +423,5 @@ export async function submitRegistration(payload: RegisterPayload): Promise<Regi
       })),
     ),
   );
-  return { ids: rows.map((r) => r.報名ID) };
+  return { ids: rows.map((r) => r.報名ID), newFamily: isNewHousehold ? 家庭ID : undefined };
 }

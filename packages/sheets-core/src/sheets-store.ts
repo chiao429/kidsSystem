@@ -1,6 +1,6 @@
 import type { RowOf, TableDef } from '@kids/schema';
 import { getBackend } from './backend';
-import { keyOf, matchesFilter, type RowFilter, type TableStore, type UpsertResult } from './store';
+import { keyOf, matchesFilter, type RowFilter, type TableStore, type UpsertOptions, type UpsertResult } from './store';
 
 interface Snapshot<T extends TableDef> {
   /** 實際 Sheet 上的標題列（順序以 Sheet 為準） */
@@ -95,12 +95,13 @@ export class SheetsStore<T extends TableDef> implements TableStore<T> {
     await getBackend().replaceData(id, this.def.tab, this.toValues(headerRow, [...kept, ...rows]));
   }
 
-  async upsertByKey(keyColumns: T['headers'][number][], row: Partial<RowOf<T>>, onUpdate?: Partial<RowOf<T>>): Promise<UpsertResult<T>> {
+  async upsertByKey(keyColumns: T['headers'][number][], row: Partial<RowOf<T>>, onUpdate?: Partial<RowOf<T>>, opts: UpsertOptions<T> = {}): Promise<UpsertResult<T>> {
     const existing = (await this.snapshot()).rows;
     const k = keyOf(row as Record<string, string>, keyColumns);
     const before = existing.find((r) => keyOf(r as Record<string, string>, keyColumns) === k);
     const idCol = this.def.idColumn as keyof RowOf<T>;
     if (before) {
+      if (opts.unless && matchesFilter(before, opts.unless)) return { created: false, skipped: true, before, row: before };
       const changes = { ...(onUpdate ?? row) } as Partial<RowOf<T>>;
       delete changes[idCol];
       await this.updateByIds([{ id: String(before[idCol]), changes }]);

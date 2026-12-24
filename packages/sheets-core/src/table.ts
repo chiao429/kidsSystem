@@ -2,9 +2,10 @@ import { EventTable, isOwner, type RowOf, type SystemName, type TableDef } from 
 import { getBackend } from './backend';
 import { cached, invalidate } from './cache';
 import { extractSheetIdFromUrl } from './client';
+import { currentTx } from './context';
 import { MongoStore } from './mongo';
 import { SheetsStore } from './sheets-store';
-import { matchesFilter, type RowFilter, type TableStore, type UpsertResult } from './store';
+import { matchesFilter, type RowFilter, type TableStore, type UpsertOptions, type UpsertResult } from './store';
 
 export type DataBackend = 'mongo' | 'sheets';
 
@@ -77,10 +78,14 @@ export class SheetTable<T extends TableDef> {
   }
 
   private written() {
-    invalidate(this.cacheKey);
+    const tx = currentTx();
+    if (tx) tx.touched.add(this.cacheKey);
+    else invalidate(this.cacheKey);
   }
 
   async all(opts: { fresh?: boolean } = {}): Promise<RowOf<T>[]> {
+    // 交易中一律直接讀：看得到自己剛寫的，也不會把還沒提交的資料放進快取
+    if (currentTx()) return this.store.all();
     if (opts.fresh) invalidate(this.cacheKey);
     return cached(this.cacheKey, this.ttlMs, () => this.store.all());
   }
@@ -153,12 +158,12 @@ export class SheetTable<T extends TableDef> {
 
   /**
    * 依唯一鍵新增或更新一列。新建需為 owner；更新既有列的規則同 updateByIds。
-   * row 需包含主鍵（新建時使用）。
+   * row 需包含主鍵（新建時使用）。opts.unless：既有列符合條件時不更新，回傳 skipped。
    */
-  async upsertByKey(keyColumns: T['headers'][number][], row: Partial<RowOf<T>>, onUpdate?: Partial<RowOf<T>>): Promise<UpsertResult<T>> {
+  async upsertByKey(keyColumns: T['headers'][number][], row: Partial<RowOf<T>>, onUpdate?: Partial<RowOf<T>>, opts?: UpsertOptions<T>): Promise<UpsertResult<T>> {
     this.assertWritable();
     this.assertOwnerOf([row]);
-    const res = await this.store.upsertByKey(keyColumns, row, onUpdate);
+    const res = await this.store.upsertByKey(keyColumns, row, onUpdate, opts);
     this.written();
     return res;
   }

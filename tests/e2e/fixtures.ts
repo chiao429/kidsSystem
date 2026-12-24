@@ -21,6 +21,8 @@ export const ACCOUNTS = {
 export const EVENT = { id: 'e2e-a', name: '測試活動甲' };
 /** manager、staff 沒有權限的活動 */
 export const OTHER_EVENT = { id: 'e2e-b', name: '測試活動乙' };
+/** 報名已截止的活動；staff 沒有權限 */
+export const CLOSED_EVENT = { id: 'e2e-c', name: '測試活動丙' };
 export const RED = { id: 'G-RED', name: '紅隊' };
 /** 測試小組；組員由測試加入 */
 export const SMALL_GROUP = { id: 'SG-A', name: '測試小組' };
@@ -80,7 +82,7 @@ export function seed() {
       account(ACCOUNTS.disabled, '停用帳號', 'staff', { 啟用: 'N' }),
       account(ACCOUNTS.newcomer, '新同工', 'staff', { 可管理活動: EVENT.id, 需改密碼: 'Y' }),
     ],
-    活動: [event(EVENT), event(OTHER_EVENT)],
+    活動: [event(EVENT), event(OTHER_EVENT), { ...event(CLOSED_EVENT), 報名截止: '2026-01-01T00:00' }],
     小組: [{ 小組ID: SMALL_GROUP.id, 名稱: SMALL_GROUP.name, 基地: '思麥特', 排序: '1', 負責人: ACCOUNTS.staff, 狀態: '啟用' }],
     家庭: kids.map((k) => ({ 家庭ID: `H-${k.no}`, 主要聯絡人: `家長${k.no}`, 電話: `090000000${k.no}` })),
     成員: kids.map((k) => ({ 成員ID: `M-${k.no}`, 家庭ID: `H-${k.no}`, 姓名: k.姓名, 性別: '男', 年級: '二年級', 類型: '兒童' })),
@@ -100,6 +102,7 @@ export function seed() {
     ],
   }));
   save(OTHER_EVENT.id, book(EVENT_TABLES, {}));
+  save(CLOSED_EVENT.id, book(EVENT_TABLES, {}));
 }
 
 /** 直接讀儲存的資料，確認真的寫進去（不只是畫面有變） */

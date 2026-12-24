@@ -6,6 +6,8 @@
  *    - 模組之間不可互相 import；app/<系統> 只能用自己的模組，入口自己的頁面不可用任何模組
  *    - 資料表只在 lib/tables.ts 建立，而且只能用自己的系統名稱（寫入權責檢查靠它）
  *    - 站內路徑一律用模組的 path.ts 產生：少了前綴，/e/… 會被轉到家長端，revalidatePath 則會悄悄失效
+ * 3. 同工系統（含舊的獨立 app）的每個頁面與 Route Handler 都要自己檢查權限，而且在讀資料之前。
+ *    Next.js 會同時產生 layout 與頁面，只在 layout 檢查時，頁面資料會夾在轉址的回應裡送給未登入的人
  *
  * 可用 --root <資料夾> 指定要檢查的位置（測試用）。
  */
@@ -87,8 +89,34 @@ for (const file of sources(HOST)) {
   }
 }
 
+// 3. 頁面與 Route Handler 自己檢查權限
+const STAFF_PAGES = [
+  ...Object.values(MODULES).map((zone) => join(HOST, 'app', zone)),
+  ...Object.keys(MODULES).map((app) => join(root, 'apps', app, 'app')),
+];
+/** 登入前就要能看的頁面 */
+const PUBLIC_PAGES = new Set(['login', 'password', 'forbidden']);
+/** 給排程、LINE 等外部服務用的端點不看登入，改用金鑰或簽章 */
+const API_GUARD = /\brequireSession(?:OrThrow)?\(|\bcheckBearer\(|\bverifyLineSignature\(|\bLINE_CRON_TOKEN\b/;
+for (const file of STAFF_PAGES.flatMap(sources)) {
+  const name = file.split(sep).at(-1);
+  const src = readFileSync(file, 'utf8');
+  // 從函式開頭到第一個頂層的 }
+  const bodies = (pattern) => [...src.matchAll(pattern)].map((m) => src.slice(m.index).split(/\n}(?=\r?\n|$)/)[0]);
+  if (name === 'page.tsx' && !PUBLIC_PAGES.has(file.split(sep).at(-2))) {
+    const [body = ''] = bodies(/^export default /gm);
+    const guard = body.search(/\brequireSession\(/);
+    const read = body.search(/\bawait\b/);
+    if (guard < 0 || (read >= 0 && read < guard)) report(file, '頁面要在讀資料之前自己呼叫 requireSession（只有 layout 檢查擋不住資料）');
+  }
+  if (name === 'route.ts') {
+    const handlers = bodies(/^export (?:async )?(?:function|const) (?:GET|POST|PUT|PATCH|DELETE)\b/gm);
+    if (!handlers.length || handlers.some((b) => !API_GUARD.test(b))) report(file, 'Route Handler 要自己檢查權限');
+  }
+}
+
 if (violations.length) {
   console.error('❌ 違反解耦規則：\n' + [...new Set(violations)].join('\n'));
   process.exit(1);
 }
-console.log('✅ app 與模組的邊界、站內路徑都正確');
+console.log('✅ app 與模組的邊界、站內路徑、頁面權限檢查都正確');

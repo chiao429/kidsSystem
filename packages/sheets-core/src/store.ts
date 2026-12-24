@@ -5,9 +5,16 @@ export type RowFilter<T extends TableDef> = Partial<Record<T['headers'][number],
 
 export interface UpsertResult<T extends TableDef> {
   created: boolean;
+  /** 既有列符合 unless，沒有更新 */
+  skipped?: boolean;
   /** 更新前的列；新建時為 undefined */
   before?: RowOf<T>;
   row: RowOf<T>;
+}
+
+export interface UpsertOptions<T extends TableDef> {
+  /** 既有列符合這個條件時不更新（在寫入當下判斷，兩台裝置同時操作也只有一台會成功） */
+  unless?: RowFilter<T>;
 }
 
 /**
@@ -21,7 +28,7 @@ export interface TableStore<T extends TableDef> {
   deleteByIds(ids: string[]): Promise<void>;
   replaceWhere(filter: RowFilter<T> | null, rows: Partial<RowOf<T>>[]): Promise<void>;
   /** 不存在時新增 row；已存在時只更新 onUpdate（未提供則為 row 去掉主鍵） */
-  upsertByKey(keyColumns: T['headers'][number][], row: Partial<RowOf<T>>, onUpdate?: Partial<RowOf<T>>): Promise<UpsertResult<T>>;
+  upsertByKey(keyColumns: T['headers'][number][], row: Partial<RowOf<T>>, onUpdate?: Partial<RowOf<T>>, opts?: UpsertOptions<T>): Promise<UpsertResult<T>>;
   ensure(): Promise<void>;
 }
 

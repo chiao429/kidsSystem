@@ -156,6 +156,7 @@ push 到 `main` 自動部署 staging，推送 `v*` tag 部署 production（`.git
 npm run check:boundaries   # app 與模組的邊界、站內路徑前綴
 npm run typecheck
 npm run test:unit          # 單元測試
+npm run test:mongo         # 同時報名、報到的測試：需設定 TEST_MONGODB_URI（測試用的 replica set）
 npm run test:e2e           # 瀏覽器測試：使用獨立的假資料（請先關掉 npm run dev）
 npm run test:e2e:separate  # 同上，但五個同工系統用舊的獨立 app
 npm run build

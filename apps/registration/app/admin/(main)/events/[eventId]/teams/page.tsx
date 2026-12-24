@@ -1,3 +1,4 @@
+import { requireSession } from '@kids/auth/next';
 import { Alert, Card, Empty, Input, Select, Table } from '@kids/ui';
 import { SubmitButton } from '@kids/ui/client';
 import { GroupRole, GroupType, LEARNER_ROLES, RegistrationStatus, hasGroupType, type Group } from '@kids/schema';
@@ -9,6 +10,8 @@ import { GroupLeaders, TeamSettings } from '@/modules/admin/components/GroupLead
 
 /** 小隊分頁（與課程完全分開）：小隊設定、小隊長、隊員調整 */
 export default async function TeamsPage({ params }: { params: { eventId: string } }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'admin', eventId: params.eventId });
   const event = await getEvent(params.eventId);
   const [state, regs, accs] = await Promise.all([loadGroupState(event.活動ID), registrations(event.活動ID).all(), accounts().all()]);
   const teams = state.teams;

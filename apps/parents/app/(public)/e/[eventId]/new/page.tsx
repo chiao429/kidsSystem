@@ -22,7 +22,8 @@ const tourSteps: TourStep[] = [
 export default async function Page({ params, searchParams }: { params: { eventId: string }; searchParams: { source?: string } }) {
   const event = await getEvent(params.eventId);
   if (!event) notFound();
-  const source = searchParams.source === RegistrationSource.OnSite ? RegistrationSource.OnSite : RegistrationSource.Online;
+  // 現場報名只給有這場活動權限的同工；其他人帶 source=現場 進來就當一般線上報名
+  const source = searchParams.source === RegistrationSource.OnSite && isStaff(event.活動ID) ? RegistrationSource.OnSite : RegistrationSource.Online;
   const w = registrationWindow(event);
   if (!w.open && source !== RegistrationSource.OnSite) return (
       <>
@@ -41,7 +42,7 @@ export default async function Page({ params, searchParams }: { params: { eventId
       <RegisterForm
         mode="new"
         source={source}
-        staff={source === RegistrationSource.OnSite && isStaff()}
+        staff={source === RegistrationSource.OnSite}
         {...await formProps(event)}
       />
     </>

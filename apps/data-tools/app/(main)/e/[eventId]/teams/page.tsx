@@ -1,3 +1,4 @@
+import { requireSession } from '@kids/auth/next';
 import { Card, Empty, Field, Input, Select } from '@kids/ui';
 import { ActionForm, SubmitButton } from '@kids/ui/client';
 import { AutoSubmitSelect } from '@/components/AutoSubmitSelect';
@@ -8,6 +9,8 @@ import { groupMembers, groups as groupTable } from '@/lib/tables';
 import { addLeader, autoDivide, moveMember, removeTeamRow, saveTeam } from '@/lib/team-actions';
 
 export default async function TeamsPage({ params }: { params: { eventId: string } }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'data-tools', eventId: params.eventId });
   const eventId = params.eventId;
   const event = await getEvent(eventId);
   if (!hasGroupType(event.rules, GroupType.Team)) {

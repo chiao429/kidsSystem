@@ -1,3 +1,4 @@
+import { requireSession } from '@kids/auth/next';
 import { redirect } from 'next/navigation';
 import { Alert } from '@kids/ui';
 import { GRADE_OPTIONS, GroupType, LEARNER_ROLES, RegistrationStatus, hasGroupType, type Group } from '@kids/schema';
@@ -11,6 +12,8 @@ import { adminPath } from '@/modules/admin/path';
 
 /** 課程分頁：只管理課程（小隊在獨立的「小隊」分頁） */
 export default async function GroupsPage({ params, searchParams }: { params: { eventId: string }; searchParams: { type?: string } }) {
+  // 版面（layout）的檢查擋不住頁面：兩者同時產生，資料會夾在轉址的回應裡
+  requireSession({ permission: 'admin', eventId: params.eventId });
   // 舊連結 ?type=小隊 轉到小隊分頁
   if (searchParams.type === GroupType.Team) redirect(adminPath(`/events/${params.eventId}/teams`));
   const event = await getEvent(params.eventId);
