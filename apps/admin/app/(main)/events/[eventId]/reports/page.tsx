@@ -1,4 +1,4 @@
-import { Card, Stat, Table } from '@kids/ui';
+import { Card, Stat, Table, withBase } from '@kids/ui';
 import { getEvent } from '@/lib/events';
 import { DATASETS, summary } from '@/lib/reports';
 
@@ -75,7 +75,7 @@ export default async function ReportsPage({ params }: { params: { eventId: strin
       <Card title="匯出報表">
         <div className="grid gap-4 md:grid-cols-2">
           {Object.entries(DATASETS).map(([key, d]) => (
-            <form key={key} method="GET" action={`/events/${params.eventId}/reports/export`} className="space-y-2 rounded-lg border border-gray-200 p-3">
+            <form key={key} method="GET" action={withBase(`/events/${params.eventId}/reports/export`)} className="space-y-2 rounded-lg border border-gray-200 p-3">
               <input type="hidden" name="dataset" value={key} />
               <div className="font-medium">{d.label}</div>
               <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">

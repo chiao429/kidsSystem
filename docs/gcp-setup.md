@@ -2,7 +2,7 @@
 
 push 到 `main` 自動部署 **staging**；推送 `v*` tag（例如 `v1.0.0`）部署 **production**。流程定義在 `.github/workflows/deploy.yml`：
 
-1. `check`：`npm run check:boundaries`、`npm run typecheck`，失敗就不部署
+1. `check`：`npm run check:boundaries`、`npm run typecheck`、單元與瀏覽器測試，失敗就不部署
 2. `plan`：判斷要部署哪些 app（只改 `apps/checkin/` 就只部署 checkin；改到 `packages/`、`Dockerfile`、lock 檔則全部部署；tag 一律全部）
 3. `deploy`：每個 app 用根目錄的 `Dockerfile` 打包 → 推到 Artifact Registry → 部署成 Cloud Run 服務 `kids-<stg|prod>-<app>`
 
@@ -120,6 +120,7 @@ Settings → Environments 建立 `staging`、`production`（production 建議勾
 | `DATA_BACKEND` | `mongo`（未設定預設 mongo） |
 | `SITE_DOMAIN` | 選填，同工入口自訂網域，例如 `admin-ppc-kids.joyang.org`（見「八之一」） |
 | `PARENT_DOMAIN` | 選填，家長端自訂網域，例如 `ppc-kids.joyang.org` |
+| `MERGED_ZONES` | 選填，已併入 registration、不再轉送的同工系統（逗號分隔：`data-tools,rollcall,groups,checkin,admin`，或 `all`）。未設定＝全部轉送到舊服務。改完要重新部署 registration 才生效，切換與退回步驟見 [合併計畫](plans/staff-app-merge-plan.md) |
 
 這些都不是機密，機密只放在 Secret Manager。
 

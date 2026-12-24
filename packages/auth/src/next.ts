@@ -91,12 +91,12 @@ export function requireSessionOrThrow(opts: AccessOptions = {}): Session {
   return session!;
 }
 
-/** 登入頁：已登入且有權限時直接前往 next（或本系統首頁）；需要改密碼則前往 /password */
-export function redirectIfLoggedIn(permission: Permission, next?: string) {
+/** 登入頁（permission 為 null 表示任何有效帳號）：已登入且有權限時直接前往 next（或本系統首頁）；需要改密碼則前往 /password */
+export function redirectIfLoggedIn(permission: Permission | null, next?: string) {
   const session = getSession();
   if (!session) return;
   if (session.mustChangePassword) redirect('/password');
-  if (!session.permissions.includes(permission)) return;
+  if (permission && !session.permissions.includes(permission)) return;
   const target = safeNext(next) || `${basePath()}/`;
   redirectAbsolute(target);
 }

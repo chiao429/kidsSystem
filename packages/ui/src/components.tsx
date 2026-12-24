@@ -153,6 +153,7 @@ export const MENU_PIN_SCRIPT = `try{if(localStorage.getItem('${MENU_PIN_KEY}')!=
 export function Shell({
   title,
   brand,
+  home = withBase('/'),
   menu = [],
   user,
   logoutAction,
@@ -160,6 +161,8 @@ export function Shell({
 }: {
   title: string;
   brand: string;
+  /** 標題連到的本系統首頁（完整站內路徑） */
+  home?: string;
   /** 左側選單（所有系統共用，用 siteMenuFor(session.permissions) 產生） */
   menu?: MenuSection[];
   user?: string;
@@ -176,7 +179,7 @@ export function Shell({
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
             {/* 漢堡選單：點開由左側滑出；寬螢幕可固定在左側一直顯示 */}
             <MobileMenu menu={menu} user={user} logoutAction={logoutAction} title={title} />
-            <a href={withBase('/')} className="text-lg font-extrabold tracking-tight">{title}</a>
+            <a href={home} className="text-lg font-extrabold tracking-tight">{title}</a>
             {user && (
               // 改密碼、登出在左側選單，右上角只顯示問候
               <span className="ml-auto hidden text-sm text-white/80 sm:block">Hi, {user}</span>
