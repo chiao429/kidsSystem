@@ -10,7 +10,7 @@ import {
   newId,
   nowString,
 } from '@kids/schema';
-import { checkInKey, loadBoard, loadGroups, loadSlots } from './board';
+import { loadBoard, loadGroups, loadSlots } from './board';
 import { getEvent } from './events';
 import { checkIns, groupMembers, logs, members, registrations } from './tables';
 import type { ActionResult, Board, CheckInOutcome, ScanRow, SlotInfo } from './types';
@@ -39,8 +39,8 @@ async function log(eventId: string, operator: string, 動作: string, 對象ID: 
 }
 
 /** 依（報名ID, 分組ID）新增或更新一列報到紀錄；唯一索引保證兩台裝置同時操作也只有一列 */
-async function upsert(eventId: string, 報名ID: string, 分組ID: string, changes: Record<string, string>, base: Record<string, string>) {
-  return checkIns(eventId).upsertByKey(['報名ID', '分組ID'], { 報到ID: newId('報到ID'), 報名ID, 分組ID, ...base, ...changes }, changes);
+async function upsert(eventId: string, 報名ID: string, 分組ID: string, changes: Record<string, string>, base: Record<string, string>, unless?: { 狀態: { $in: string[] } }) {
+  return checkIns(eventId).upsertByKey(['報名ID', '分組ID'], { 報到ID: newId('報到ID'), 報名ID, 分組ID, ...base, ...changes }, changes, { unless });
 }
 
 async function courseName(eventId: string, 分組ID: string) {
@@ -67,29 +67,28 @@ export async function checkIn(
     return { confirm: `${reg.姓名} 的報名狀態為「${reg.狀態}」，仍要報到嗎？` };
   }
 
-  const existing = (await checkIns(event.活動ID).all({ fresh: true })).find(
-    (c) => checkInKey(c.報名ID, c.分組ID) === checkInKey(reg.報名ID, course),
-  );
-  if (existing?.狀態 === CheckInStatus.Absent) {
-    return { error: `${reg.姓名} 已標記「不會出席」，如要報到請先按「恢復」` };
-  }
-  if (existing?.狀態 === CheckInStatus.Arrived) {
-    return { ok: true, already: true, message: `${reg.姓名} 已於 ${existing.報到時間.split(' ')[1]?.slice(0, 5) ?? existing.報到時間} 報到過` };
-  }
-
-  // 第一次報到補資料
-  if (input.特殊需求 !== undefined && reg.報名類型 === RegistrationType.FirstTime) {
-    await members().updateByIds([{ id: reg.成員ID, changes: { 特殊需求: input.特殊需求.trim().slice(0, 200), 更新時間: nowString() } }]);
-  }
-
+  // 已到、不會出席的不更新：由資料庫在寫入當下判斷，兩台裝置同時報到也只有一台成功，首次報到的時間與操作者不會被覆寫
   const now = nowString();
-  await upsert(
+  const { skipped, row } = await upsert(
     event.活動ID,
     reg.報名ID,
     course,
     { 狀態: CheckInStatus.Arrived, 報到時間: now, 方式: input.method || CheckInMethod.Search, 操作者: s.name },
     { 成員ID: reg.成員ID, 姓名: reg.姓名, 晚到: '', 已聯繫: '' },
+    { 狀態: { $in: [CheckInStatus.Arrived, CheckInStatus.Absent] } },
   );
+  if (skipped && row.狀態 === CheckInStatus.Absent) {
+    return { error: `${reg.姓名} 已標記「不會出席」，如要報到請先按「恢復」` };
+  }
+  if (skipped) {
+    return { ok: true, already: true, message: `${reg.姓名} 已於 ${row.報到時間.split(' ')[1]?.slice(0, 5) ?? row.報到時間} 報到過` };
+  }
+
+  // 第一次報到補資料
+  if (input.特殊需求 !== undefined && reg.報名類型 === RegistrationType.FirstTime) {
+    await members().updateByIds([{ id: reg.成員ID, changes: { 特殊需求: input.特殊需求.trim().slice(0, 200), 更新時間: now } }]);
+  }
+
   await log(event.活動ID, s.name, course ? `課程報到：${await courseName(event.活動ID, course)}` : '報到', reg.報名ID, reg.姓名);
   return { ok: true, message: `${reg.姓名} 報到成功` };
 }

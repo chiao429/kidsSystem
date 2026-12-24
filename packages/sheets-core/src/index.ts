@@ -1,8 +1,9 @@
 export { getSheetsClient, extractSheetIdFromUrl } from './client';
 export { cached, invalidate } from './cache';
+export { exclusively } from './exclusive';
 export { SheetTable, PermissionError, dataBackend, resolveSheetId } from './table';
 export { getMasterSheetId, getSetting, setSetting, isSheetSyncPaused, sheetFeaturesVisible, masterSheetSetting, setMasterSheetId, setSheetSyncPaused, type MasterSheetSetting } from './settings';
-export type { RowFilter, UpsertResult } from './store';
+export type { RowFilter, UpsertOptions, UpsertResult } from './store';
 
 import { getBackend } from './backend';
 

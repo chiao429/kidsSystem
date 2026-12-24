@@ -2,7 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { hashPassword, verifyPassword } from '@kids/auth';
-import { getSession } from '@kids/auth/next';
+import { getSession, hasAccess } from '@kids/auth/next';
 import { normalizePhone, nowString } from '@kids/schema';
 import { households, members } from './tables';
 
@@ -78,10 +78,10 @@ function pinSetupFamilyId(): string | null {
   return decode(cookies().get(SETUP_COOKIE)?.value, 'setup');
 }
 
-/** 現場報名：已登入且有報到或後台權限的同工可直接以手機查詢，不需家長 PIN */
-export function isStaff(): boolean {
+/** 現場報名：已登入且有報到或後台權限的同工可直接以手機查詢，不需家長 PIN。有 eventId 時也要有這場活動的權限 */
+export function isStaff(eventId?: string): boolean {
   const session = getSession();
-  return !!session && !session.mustChangePassword && (session.permissions.includes('checkin') || session.permissions.includes('admin'));
+  return hasAccess(session, { permission: 'checkin', eventId }) || hasAccess(session, { permission: 'admin', eventId });
 }
 
 /** 目前登入同工的名稱（記錄收款人等）；沒有登入時為空白 */
@@ -180,10 +180,10 @@ export async function setPinAfterVerify(pin: string, confirm: string, remember: 
  * 「家長登入」要用的家庭：家長以 PIN 驗證過的家庭；或同工現場以手機查詢。
  * 兩者都不是就回 null（呼叫端回傳需要登入的錯誤）。
  */
-export async function resolveReturningFamily(staffPhone?: string) {
+export async function resolveReturningFamily(staffPhone?: string, eventId?: string) {
   const id = verifiedFamilyId();
   if (id) return (await households().all({ fresh: true })).find((h) => h.家庭ID === id) ?? null;
-  if (staffPhone && isStaff()) return findHousehold(staffPhone);
+  if (staffPhone && isStaff(eventId)) return findHousehold(staffPhone);
   return null;
 }
 

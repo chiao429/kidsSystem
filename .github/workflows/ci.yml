@@ -21,6 +21,16 @@ jobs:
       - run: npm run check:boundaries
       - run: npm run typecheck
       - run: npm run test:unit
+      # 多個服務實例同時寫入（名額、序號、報到）：需要支援交易的 MongoDB
+      - name: 啟動測試用 MongoDB
+        run: |
+          docker run -d --name mongo -p 27099:27017 mongo:7 --replSet race
+          for i in $(seq 30); do docker exec mongo mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' && break; sleep 1; done
+          docker exec mongo mongosh --quiet --eval 'rs.initiate({ _id: "race", members: [{ _id: 0, host: "localhost:27017" }] })'
+          for i in $(seq 30); do [ "$(docker exec mongo mongosh --quiet --eval 'db.hello().isWritablePrimary')" = true ] && break; sleep 1; done
+      - run: npm run test:mongo
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27099/?directConnection=true
 
   # merged：同工系統都在統一入口；separate：轉送到獨立部署的舊 app（舊服務刪除前都要能退回）
   e2e:

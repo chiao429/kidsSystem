@@ -1,4 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
+import { getSession, requireSession } from '@kids/auth/next';
 import { OnsiteFlow } from '@/components/OnsiteFlow';
 import { getEvent } from '@kids/registration-core/lib/events';
 import { formProps } from '@kids/registration-core/lib/form-props';
@@ -8,7 +9,9 @@ import { isStaff } from '@kids/registration-core/lib/family-auth';
 export default async function OnsitePage({ params }: { params: { eventId: string } }) {
   const event = await getEvent(params.eventId);
   if (!event) notFound();
-  if (!isStaff()) redirect(`/login?next=${encodeURIComponent(`/e/${params.eventId}/onsite`)}`);
+  if (!getSession()) redirect(`/login?next=${encodeURIComponent(`/e/${params.eventId}/onsite`)}`);
+  // 已登入但沒有這場活動的權限：由 requireSession 導向說明頁
+  if (!isStaff(event.活動ID)) requireSession({ permission: 'checkin', eventId: event.活動ID });
   return (
     <>
       <a href={`/checkin/e/${params.eventId}`} className="rb-back">
