@@ -54,7 +54,9 @@ export async function checkIn(
   const s = session(eventId);
   const event = await getEvent(eventId);
   const course = input.course ?? '';
-  const reg = (await registrations(event.活動ID).all()).find((r) => r.報名ID === input.報名ID.trim());
+  const id = input.報名ID.trim();
+  // 快取裡沒有時再讀一次最新資料：可能剛由另一個服務實例報名
+  const reg = (await registrations(event.活動ID).findById(id)) ?? (await registrations(event.活動ID).findById(id, { fresh: true }));
   if (!reg) return { error: '找不到此報名資料' };
   if (reg.狀態 === RegistrationStatus.Cancelled) return { error: `${reg.姓名} 的報名已取消` };
   if (course) {
