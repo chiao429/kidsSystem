@@ -3,8 +3,10 @@ interface Entry {
   loadedAt: number;
 }
 
-const store = new Map<string, Entry>();
-const inflight = new Map<string, Promise<unknown>>();
+// Next.js 會把這個模組打包成好幾份（頁面、Server Action 各一份），放在 globalThis 才是同一份：
+// 否則 Server Action 寫入後只清掉自己那份，頁面仍讀到舊資料
+const g = globalThis as unknown as { __kidsCache?: { store: Map<string, Entry>; inflight: Map<string, Promise<unknown>> } };
+const { store, inflight } = (g.__kidsCache ??= { store: new Map(), inflight: new Map() });
 
 /**
  * 讀取快取：同一 key 在 TTL 內只打一次 API，同時間的重複請求會共用同一個 Promise。

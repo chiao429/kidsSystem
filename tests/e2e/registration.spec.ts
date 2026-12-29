@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SEPARATE } from './env';
 import { ACCOUNTS, CLOSED_EVENT, EVENT, rowsOf } from './fixtures';
 import { login, pathOf } from './helpers';
 
@@ -50,4 +51,20 @@ test('有權限的同工可以在截止後現場報名', async ({ page }) => {
   await page.getByRole('button', { name: /送出/ }).click();
   await page.waitForURL(`**/checkin/e/${CLOSED_EVENT.id}**`);
   expect(saved(CLOSED_EVENT.id, '測試現場')).toMatchObject([{ 來源: '現場', 狀態: '正取', 序號: '1' }]);
+});
+
+test('報到畫面剛開過時現場報名，回到報到畫面仍會直接報到', async ({ page }) => {
+  test.skip(SEPARATE, '凍結的舊版 apps/checkin 沒有這個修正（快取最長 15 秒）');
+  await login(page, ACCOUNTS.admin);
+  await page.goto(`/e/${CLOSED_EVENT.id}/onsite`);
+  await page.getByLabel(/家長手機號碼/).fill('0911000003');
+  await page.getByRole('button', { name: '下一步' }).click();
+  await fillFamily(page, '測試直接報到');
+  // 另一台裝置剛開過報到畫面：伺服器已快取還沒有這個孩子的名單
+  const other = await page.context().newPage();
+  await other.goto(`/checkin/e/${CLOSED_EVENT.id}`);
+  await other.close();
+  await page.getByRole('button', { name: /送出/ }).click();
+  await expect(page.getByText('報到成功（1 位）')).toBeVisible();
+  expect(rowsOf(CLOSED_EVENT.id, '報到').filter((r) => r.姓名 === '測試直接報到')).toMatchObject([{ 狀態: '已到', 方式: '現場' }]);
 });

@@ -66,3 +66,15 @@ test('載入失敗不會留在快取', async () => {
   await assert.rejects(cached(key, 60_000, async () => Promise.reject(new Error('x'))));
   assert.equal(await cached(key, 60_000, async () => 'ok'), 'ok');
 });
+
+test('Next.js 把這個模組打包成兩份時，仍共用同一份快取', async () => {
+  // 頁面與 Server Action 各載入一份：在其中一份寫入，另一份也要讀到新資料
+  const file = require.resolve('../../packages/sheets-core/src/cache');
+  delete require.cache[file];
+  const other = require(file) as typeof import('../../packages/sheets-core/src/cache');
+  assert.notEqual(other.cached, cached);
+  const s = source();
+  assert.equal(await cached(key, 60_000, s.load), 1);
+  other.invalidate(key);
+  assert.equal(await cached(key, 60_000, s.load), 2);
+});

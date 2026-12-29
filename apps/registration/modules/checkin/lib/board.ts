@@ -18,14 +18,14 @@ export async function loadGroups(eventId: string): Promise<{ groupTypes: GroupTy
   return { groupTypes, groups: list.map((g) => ({ 分組ID: g.分組ID, 類型: g.類型 as GroupType, 名稱: g.名稱, 區域: g.區域, 說明: g.說明 })) };
 }
 
-/** 報到看板；course 為課程分組ID，空白為一般報到 */
-export async function loadBoard(eventId: string, course = ''): Promise<Board> {
+/** 報到看板；course 為課程分組ID，空白為一般報到。fresh：報名相關資料不用快取（剛報名完要馬上看得到） */
+export async function loadBoard(eventId: string, course = '', opts: { fresh?: boolean } = {}): Promise<Board> {
   const event = await getEvent(eventId);
   const [regs, mm, hh, gm, cc, info, gg] = await Promise.all([
-    registrations(event.活動ID).all(),
-    members().all(),
-    households().all(),
-    groupMembers(event.活動ID).all(),
+    registrations(event.活動ID).all(opts),
+    members().all(opts),
+    households().all(opts),
+    groupMembers(event.活動ID).all(opts),
     checkIns(event.活動ID).all(),
     loadGroups(eventId),
     groups(event.活動ID).all(),
